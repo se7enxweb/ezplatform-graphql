@@ -6,32 +6,32 @@ on:
             - main
             - '[0-9]+.[0-9]+'
     pull_request: ~
+    workflow_dispatch: ~
 
 jobs:
     cs-fix:
         name: Run code style check
         runs-on: "ubuntu-latest"
-        strategy:
-            matrix:
-                php:
-                    - '8.2'
         steps:
             - uses: actions/checkout@v4
 
+            # The code style is checked with PHP CS Fixer 2 and the ezplatform-code-style rules the
+            # line was written with. Fixer 2 supports PHP up to 8.0 only, and on later PHP versions it
+            # reads the by-reference "&" differently and reports changes that are not there; the
+            # bundle itself needs PHP 8.2. The check therefore runs on PHP 8.0 with only the two
+            # code-style packages installed, apart from the bundle's dependencies.
             - name: Setup PHP Action
               uses: shivammathur/setup-php@v2
               with:
-                  php-version: ${{ matrix.php }}
+                  php-version: '8.0'
                   coverage: none
-                  extensions: 'pdo_sqlite, gd'
                   tools: cs2pr
 
-            - uses: "ramsey/composer-install@v3"
-              with:
-                  dependency-versions: "highest"
+            - name: Install the code style tools
+              run: mkdir -p "$RUNNER_TEMP/cs" && composer require --working-dir="$RUNNER_TEMP/cs" --no-interaction --no-progress friendsofphp/php-cs-fixer:^2.19 se7enxweb/ezplatform-code-style:^0.1
 
             - name: Run code style check
-              run: composer run-script check-cs -- --format=checkstyle | cs2pr
+              run: php "$RUNNER_TEMP/cs/vendor/bin/php-cs-fixer" fix --dry-run --diff --config=.php_cs --format=checkstyle | cs2pr
 
     tests:
         name: Unit tests
